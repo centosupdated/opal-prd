@@ -1,6 +1,6 @@
 Name:		opal-prd
-Version:	5.2.0
-Release:	3%{?dist}
+Version:	5.5.0
+Release:	1%{?dist}
 Summary:	OPAL Processor Recovery Diagnostics Daemon
 
 Group:		System Environment/Daemons
@@ -11,6 +11,7 @@ URL:		http://github.com/open-power/skiboot
 ExclusiveArch:	ppc64le
 
 BuildRequires:	systemd
+BuildRequires:	openssl-devel
 
 Requires(post):		systemd
 Requires(preun):	systemd
@@ -18,7 +19,6 @@ Requires(postun):	systemd
 
 Source0:	https://github.com/open-power/skiboot/archive/skiboot-%{version}.tar.gz
 Source1:	opal-prd.service
-Patch0:		skiboot-1.1.13-gcc6-builtin-frame-addr-fix.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -50,20 +50,19 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 %prep
 
 %setup -q -n skiboot-skiboot-%{version}
-%patch0 -p1 -b .gcc6-builtin-frame-addr-fix
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/opal-prd
 GARD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/gard
 PFLASH_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/pflash
-make V=1 CFLAGS="%{optflags}" -C external/xscom-utils
+XSCOM_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/xscom-utils
 SKIBOOT_VERSION=%{version} CROSS= make V=1 %{?_smp_mflags}
 
 %install
 make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
 make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
-cp external/pflash/pflash %{buildroot}%{_sbindir}
-cp external/xscom-utils/{get,put}scom %{buildroot}%{_sbindir}
+make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
+make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
 
 mkdir -p %{buildroot}%{_unitdir}
 install -m 644 -p %{SOURCE1} %{buildroot}%{_unitdir}/opal-prd.service
@@ -81,27 +80,37 @@ install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 %systemd_postun_with_restart opal-prd.service
 
 %files
-%doc README
+%doc README.md
 %license LICENCE
 %{_sbindir}/opal-prd
 %{_unitdir}/opal-prd.service
 %{_mandir}/man8/*
 
 %files -n opal-utils
-%doc README
+%doc README.md
 %license LICENCE
 %{_sbindir}/opal-gard
 %{_sbindir}/getscom
 %{_sbindir}/putscom
+%{_sbindir}/getsram
 %{_sbindir}/pflash
 %{_mandir}/man1/*
 
 %files -n opal-firmware
-%doc README
+%doc README.md
 %license LICENCE
 %{_datadir}/qemu/
 
 %changelog
+* Thu Apr 20 2017 Rafael Fonseca <rdossant@redhat.com> - 5.5.0-1
+- Resolves: rhbz#1368702 - [Pegas1.0 FEAT] opal-prd package update
+
+* Tue Mar 14 2017 Rafael Fonseca <rdossant@redhat.com> - 5.4.3-2
+- Resolves: rhbz#1430332 - Restart opal-prd daemon on any kind of failure
+
+* Wed Jan 18 2017 Rafael Fonseca <rdossant@redhat.com> - 5.4.3-1
+- Resolves: rhbz#1384952 - [7.4 FEAT] opal-prd package update for ppc64le
+
 * Thu Sep 22 2016 Rafael Fonseca <rdossant@redhat.com> - 5.2.0-3
 - Resolves: rhbz#1375449
 
