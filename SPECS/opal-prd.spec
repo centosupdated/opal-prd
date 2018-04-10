@@ -1,24 +1,28 @@
-Name:		opal-prd
-Version:	5.5.0
-Release:	1%{?dist}
-Summary:	OPAL Processor Recovery Diagnostics Daemon
+Name:    opal-prd
+Version: 5.9
+Release: 2%{?dist}
+Summary: OPAL Processor Recovery Diagnostics Daemon
 
-Group:		System Environment/Daemons
-License:	ASL 2.0
-URL:		http://github.com/open-power/skiboot
+Group:   System Environment/Daemons
+License: ASL 2.0
+URL:     http://github.com/open-power/skiboot
 
 # Presently opal-prd is supported on ppc64le architecture only.
-ExclusiveArch:	ppc64le
+ExclusiveArch: ppc64le
 
-BuildRequires:	systemd
-BuildRequires:	openssl-devel
+BuildRequires: systemd
+BuildRequires: openssl-devel
 
-Requires(post):		systemd
-Requires(preun):	systemd
-Requires(postun):	systemd
+Requires(post):   systemd
+Requires(preun):  systemd
+Requires(postun): systemd
 
-Source0:	https://github.com/open-power/skiboot/archive/skiboot-%{version}.tar.gz
+Source0:	https://github.com/open-power/skiboot/archive/v%{version}.tar.gz#/skiboot-%{version}.tar.gz
 Source1:	opal-prd.service
+
+# upstream fix, Add support for runtime OCC load/start in ZZ
+Patch0: opal-prd-49999302251b3e3e2fdca2cbcdeb6aab9add7412.patch
+Patch1: opal-prd-781b10633945df32fa2292ee8b196c74f8ef2c7c.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -27,8 +31,8 @@ maintenance of OpenPower Systems hardware.
 
 
 %package -n	opal-utils
-Summary:	OPAL firmware utilities
-Group:		Applications/System
+Summary: OPAL firmware utilities
+Group:   Applications/System
 
 %description -n opal-utils
 This package contains utility programs.
@@ -49,7 +53,9 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
 
-%setup -q -n skiboot-skiboot-%{version}
+%setup -q -n skiboot-%{version}
+%patch0 -p1
+%patch1 -p1
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/opal-prd
@@ -102,6 +108,15 @@ install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 %{_datadir}/qemu/
 
 %changelog
+* Mon Jan 22 2018 Than Ngo <than@redhat.com> - 5.9-2
+- Related: rhbz#1456536 - add support for runtime OCC load/start in ZZ
+
+* Tue Oct 31 2017 Dan Horák <dhorak@redhat.com> - 5.9-1
+- Resolves: rhbz#1456536 - opal-prd update to 5.9
+
+* Wed Oct 25 2017 Than Ngo <than@redhat.com> - 5.8-1
+- Resolves: rhbz#1456536 - opal-prd update to 5.8
+
 * Thu Apr 20 2017 Rafael Fonseca <rdossant@redhat.com> - 5.5.0-1
 - Resolves: rhbz#1368702 - [Pegas1.0 FEAT] opal-prd package update
 
