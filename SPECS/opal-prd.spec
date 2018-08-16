@@ -1,6 +1,6 @@
 Name:    opal-prd
 Version: 5.9
-Release: 2%{?dist}
+Release: 3%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group:   System Environment/Daemons
@@ -23,6 +23,7 @@ Source1:	opal-prd.service
 # upstream fix, Add support for runtime OCC load/start in ZZ
 Patch0: opal-prd-49999302251b3e3e2fdca2cbcdeb6aab9add7412.patch
 Patch1: opal-prd-781b10633945df32fa2292ee8b196c74f8ef2c7c.patch
+Patch2: opal-prd-cb16e55a234b91fd42112904cff15094fbae680d.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -56,6 +57,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 %setup -q -n skiboot-%{version}
 %patch0 -p1
 %patch1 -p1
+%patch2 -p1
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/opal-prd
@@ -108,6 +110,9 @@ install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 %{_datadir}/qemu/
 
 %changelog
+* Tue Jun 26 2018 Than Ngo <than@redhat.com> - 5.9-3
+- Resolves: rhbz#1595154 - opal-prd is consuming 100% CPU
+
 * Mon Jan 22 2018 Than Ngo <than@redhat.com> - 5.9-2
 - Related: rhbz#1456536 - add support for runtime OCC load/start in ZZ
 
