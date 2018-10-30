@@ -1,29 +1,35 @@
-Name:    opal-prd
-Version: 5.9
-Release: 3%{?dist}
-Summary: OPAL Processor Recovery Diagnostics Daemon
+%global project skiboot
 
-Group:   System Environment/Daemons
-License: ASL 2.0
-URL:     http://github.com/open-power/skiboot
+Name:		opal-prd
+Version:	6.0.4
+Release:	2%{?dist}
+Summary:	OPAL Processor Recovery Diagnostics Daemon
+
+Group:		System Environment/Daemons
+License:	ASL 2.0
+URL:		http://github.com/open-power/skiboot
 
 # Presently opal-prd is supported on ppc64le architecture only.
-ExclusiveArch: ppc64le
+ExclusiveArch:	ppc64le
 
-BuildRequires: systemd
-BuildRequires: openssl-devel
+BuildRequires:	systemd
+BuildRequires:	gcc
+%if 0%{?fedora}
+BuildRequires:	gcc-powerpc64-linux-gnu
+%endif
+BuildRequires:	openssl-devel
 
-Requires(post):   systemd
-Requires(preun):  systemd
-Requires(postun): systemd
+Requires(post):		systemd
+Requires(preun):	systemd
+Requires(postun):	systemd
 
-Source0:	https://github.com/open-power/skiboot/archive/v%{version}.tar.gz#/skiboot-%{version}.tar.gz
-Source1:	opal-prd.service
-
-# upstream fix, Add support for runtime OCC load/start in ZZ
-Patch0: opal-prd-49999302251b3e3e2fdca2cbcdeb6aab9add7412.patch
-Patch1: opal-prd-781b10633945df32fa2292ee8b196c74f8ef2c7c.patch
-Patch2: opal-prd-cb16e55a234b91fd42112904cff15094fbae680d.patch
+Source0:	https://github.com/open-power/%{project}/archive/v%{version}/%{project}-%{version}.tar.gz
+# https://github.com/open-power/skiboot/issues/160
+Patch0:  skiboot-5.10.2-alignment.patch
+# 1596245 - "diag_encl -d" creates xml file with blank space in file name also
+# file contains attributes with NULL value. 
+Patch1:  skiboot-6.0.4-77f510d35e8d60faed989496fac2de16663ff332.patch
+Patch2:  skiboot-6.0.4-861350941f9a3fb76ebcae3e5a32b3cbec929d03.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -32,8 +38,8 @@ maintenance of OpenPower Systems hardware.
 
 
 %package -n	opal-utils
-Summary: OPAL firmware utilities
-Group:   Applications/System
+Summary:	OPAL firmware utilities
+Group:		Applications/System
 
 %description -n opal-utils
 This package contains utility programs.
@@ -54,29 +60,37 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
 
-%setup -q -n skiboot-%{version}
+%setup -q -n %{project}-%{version}
 %patch0 -p1
 %patch1 -p1
 %patch2 -p1
 
 %build
-OPAL_PRD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/opal-prd
-GARD_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/gard
-PFLASH_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/pflash
-XSCOM_VERSION=%{version} make V=1 CFLAGS="%{optflags}" -C external/xscom-utils
-SKIBOOT_VERSION=%{version} CROSS= make V=1 %{?_smp_mflags}
+OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/opal-prd
+GARD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/gard
+PFLASH_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/pflash
+XSCOM_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/xscom-utils
+
+# build skiboot with a cross-compiler on Fedora and with system compiler otherwise
+# and always use upstream compiler flags for the firmware (no CFLAGS override)
+%if 0%{?fedora}
+SKIBOOT_VERSION=%{version} make V=1 CROSS="powerpc64-linux-gnu-"
+%else
+SKIBOOT_VERSION=%{version} make V=1 CROSS=
+%endif
 
 %install
 make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
 make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
-make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
-make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
+cp external/pflash/pflash %{buildroot}%{_sbindir}
+cp external/xscom-utils/{get,put}scom %{buildroot}%{_sbindir}
 
 mkdir -p %{buildroot}%{_unitdir}
-install -m 644 -p %{SOURCE1} %{buildroot}%{_unitdir}/opal-prd.service
+install -m 644 -p external/opal-prd/opal-prd.service %{buildroot}%{_unitdir}/opal-prd.service
 
 mkdir -p %{buildroot}%{_datadir}/qemu
 install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
+install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
 
 %post
 %systemd_post opal-prd.service
@@ -100,7 +114,6 @@ install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 %{_sbindir}/opal-gard
 %{_sbindir}/getscom
 %{_sbindir}/putscom
-%{_sbindir}/getsram
 %{_sbindir}/pflash
 %{_mandir}/man1/*
 
@@ -110,8 +123,11 @@ install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 %{_datadir}/qemu/
 
 %changelog
-* Tue Jun 26 2018 Than Ngo <than@redhat.com> - 5.9-3
-- Resolves: rhbz#1595154 - opal-prd is consuming 100% CPU
+* Thu Jun 28 2018 Than Ngo <than@redhat.com> - 6.0.4-2
+- Resolves: #1596245 - "diag_encl -d" creates xml file with blank space in file name
+
+* Thu Jun 21 2018 Than Ngo <than@redhat.com> - 6.0.4-1
+- Resolves: #1537001 - update to 6.0.4
 
 * Mon Jan 22 2018 Than Ngo <than@redhat.com> - 5.9-2
 - Related: rhbz#1456536 - add support for runtime OCC load/start in ZZ
