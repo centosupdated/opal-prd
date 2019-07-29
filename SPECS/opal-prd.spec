@@ -2,7 +2,7 @@
 
 Name:		opal-prd
 Version:	6.0.4
-Release:	2%{?dist}
+Release:	5%{?dist}
 Summary:	OPAL Processor Recovery Diagnostics Daemon
 
 Group:		System Environment/Daemons
@@ -24,12 +24,16 @@ Requires(preun):	systemd
 Requires(postun):	systemd
 
 Source0:	https://github.com/open-power/%{project}/archive/v%{version}/%{project}-%{version}.tar.gz
+Source1: opal-prd-rsyslog
+Source2: opal-prd-logrotate
 # https://github.com/open-power/skiboot/issues/160
 Patch0:  skiboot-5.10.2-alignment.patch
 # 1596245 - "diag_encl -d" creates xml file with blank space in file name also
 # file contains attributes with NULL value. 
 Patch1:  skiboot-6.0.4-77f510d35e8d60faed989496fac2de16663ff332.patch
 Patch2:  skiboot-6.0.4-861350941f9a3fb76ebcae3e5a32b3cbec929d03.patch
+# bz#1704699 - RHEL-Alt-7.6 - opal-gard binary doesn't list GUARD records from PNOR
+Patch3:  skiboot-6.0.4-e247710814227a7122915ff44474e0c8aa26fd3a.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -64,6 +68,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 %patch0 -p1
 %patch1 -p1
 %patch2 -p1
+%patch3 -p1
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/opal-prd
@@ -82,8 +87,11 @@ SKIBOOT_VERSION=%{version} make V=1 CROSS=
 %install
 make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
 make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
-cp external/pflash/pflash %{buildroot}%{_sbindir}
-cp external/xscom-utils/{get,put}scom %{buildroot}%{_sbindir}
+make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
+make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
+
+# drop getsram for 7.6.x
+rm -f %{buildroot}%{_sbindir}/getsram %{buildroot}%{_mandir}/man1/getsram*
 
 mkdir -p %{buildroot}%{_unitdir}
 install -m 644 -p external/opal-prd/opal-prd.service %{buildroot}%{_unitdir}/opal-prd.service
@@ -91,6 +99,11 @@ install -m 644 -p external/opal-prd/opal-prd.service %{buildroot}%{_unitdir}/opa
 mkdir -p %{buildroot}%{_datadir}/qemu
 install -m 644 -p skiboot.lid %{buildroot}%{_datadir}/qemu/skiboot.lid
 install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
+
+# log opal-prd messages to /var/log/opal-prd.log
+mkdir -p %{buildroot}%{_sysconfdir}/{rsyslog.d,logrotate.d}
+install -m 644 %{SOURCE1} %{buildroot}/%{_sysconfdir}/rsyslog.d/opal-prd.conf
+install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 
 %post
 %systemd_post opal-prd.service
@@ -104,6 +117,8 @@ install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
 %files
 %doc README.md
 %license LICENCE
+%config(noreplace) %{_sysconfdir}/logrotate.d/opal-prd
+%config(noreplace) %{_sysconfdir}/rsyslog.d/opal-prd.conf
 %{_sbindir}/opal-prd
 %{_unitdir}/opal-prd.service
 %{_mandir}/man8/*
@@ -123,6 +138,15 @@ install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
 %{_datadir}/qemu/
 
 %changelog
+* Tue Jun 04 2019 Than Ngo <than@redhat.com> - 6.0.4-5
+- Resolves: #1716855, log messages to /var/log/opal-prd.log
+
+* Mon May 13 2019 Than Ngo <than@redhat.com> - 6.0.4-4
+- Related: #1704699 - added missing manpages
+
+* Mon May 13 2019 Than Ngo <than@redhat.com> - 6.0.4-3
+- Resolves: #1704699 - opal-gard binary doesn't list GUARD records from PNO
+
 * Thu Jun 28 2018 Than Ngo <than@redhat.com> - 6.0.4-2
 - Resolves: #1596245 - "diag_encl -d" creates xml file with blank space in file name
 
