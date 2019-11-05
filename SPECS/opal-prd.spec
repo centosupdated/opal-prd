@@ -1,8 +1,8 @@
 %global project skiboot
 
 Name: opal-prd
-Version: 6.1
-Release: 5%{?dist}
+Version: 6.3.1
+Release: 2%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group: System Environment/Daemons
@@ -26,10 +26,7 @@ Requires(postun): systemd
 Source0: https://github.com/open-power/%{project}/archive/v%{version}/%{project}-%{version}.tar.gz
 Source1: opal-prd-rsyslog
 Source2: opal-prd-logrotate
-Patch0: skiboot-6.0.4-crash.patch
 Patch1: skiboot-6.1-annocheck.patch
-# 1659458, opal-prd occ reset causes hardlockup
-Patch2: skiboot-6.1-occ_reset_causes_hardlockup-05dc67bf4f3d85fc6212d1644d46ce6d8bd71140.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -59,11 +56,8 @@ OPAL firmware, aka skiboot, loads the bootloader and provides runtime
 services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
-
 %setup -q -n %{project}-%{version}
-%patch0 -p1 -b .crash
 %patch1 -p1 -b .annocheck
-%patch2 -p1 -b .occ_reset_causes_hardlockup-05dc67bf4f3d85fc6212d1644d46ce6d8bd71140
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" ASFLAGS="-m64 -Wa,--generate-missing-build-notes=yes" -C external/opal-prd
@@ -82,8 +76,8 @@ SKIBOOT_VERSION=%{version} make V=1 CROSS=
 %install
 make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
 make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
-cp external/pflash/pflash %{buildroot}%{_sbindir}
-cp external/xscom-utils/{get,put}scom %{buildroot}%{_sbindir}
+make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
+make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
 
 mkdir -p %{buildroot}%{_unitdir}
 install -m 644 -p external/opal-prd/opal-prd.service %{buildroot}%{_unitdir}/opal-prd.service
@@ -94,8 +88,8 @@ install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
 
 # log opal-prd messages to /var/log/opal-prd.log
 mkdir -p %{buildroot}%{_sysconfdir}/{rsyslog.d,logrotate.d}
-install -m 644 %{SOURCE1} %{buildroot}/%{_sysconfdir}/rsyslog.d/opal-prd 
-install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/10-opal-prd.conf
+install -m 644 %{SOURCE1} %{buildroot}/%{_sysconfdir}/rsyslog.d/opal-prd.conf 
+install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 
 %post
 %systemd_post opal-prd.service
@@ -109,8 +103,8 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/10-opal-prd.co
 %files
 %doc README.md
 %license LICENCE
-%config(noreplace) %{_sysconfdir}/logrotate.d/10-opal-prd.conf
-%config(noreplace) %{_sysconfdir}/rsyslog.d/opal-prd 
+%config(noreplace) %{_sysconfdir}/logrotate.d/opal-prd
+%config(noreplace) %{_sysconfdir}/rsyslog.d/opal-prd.conf 
 %{_sbindir}/opal-prd
 %{_unitdir}/opal-prd.service
 %{_mandir}/man8/*
@@ -122,6 +116,7 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/10-opal-prd.co
 %{_sbindir}/getscom
 %{_sbindir}/putscom
 %{_sbindir}/pflash
+%{_sbindir}/getsram
 %{_mandir}/man1/*
 
 %files -n opal-firmware
@@ -130,6 +125,22 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/10-opal-prd.co
 %{_datadir}/qemu/
 
 %changelog
+* Thu May 23 2019 Than Ngo <than@redhat.com> - 6.3.1-2
+- Related: #1664099, log messages to /var/log/opal-prd.log
+
+* Tue May 14 2019 Than Ngo <than@redhat.com> - 6.3.1-1
+- Resolves: #1664099, rebase to 6.3.1
+
+* Mon Mar 25 2019 Than Ngo <than@redhat.com> - 6.2-3
+- Related: #1664099. add missing man pages
+
+* Thu Mar 21 2019 Than Ngo <than@redhat.com> - 6.2-2
+- Related: #1682400, bump release for gating on tests
+
+* Tue Mar 19 2019 Than Ngo <than@redhat.com> - 6.2-1
+- Resolves: #1664099, rebase to 6.2
+- Resolves: #1682400, add gating on tests
+
 * Fri Dec 14 2018 Than Ngo <than@redhat.com> - 6.1-5
 - Resolves: #1659458, opal-prd occ reset causes hardlockup
 
