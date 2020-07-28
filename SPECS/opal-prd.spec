@@ -1,7 +1,7 @@
 %global project skiboot
 
 Name: opal-prd
-Version: 6.5.1
+Version: 6.6
 Release: 1%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
@@ -123,6 +123,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Fri Apr 24 2020 Than Ngo <than@redhat.com> - 6.6-1
+- Resolves: #1779211, rebase to 6.6
+
 * Mon Oct 28 2019 Than Ngo <than@redhat.com> - 6.5.1-1
 - Resolves: #1731434. rebase to 6.5.1
 
