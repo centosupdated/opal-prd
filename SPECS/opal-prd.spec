@@ -1,7 +1,7 @@
 %global project skiboot
 
 Name: opal-prd
-Version: 6.6
+Version: 6.6.3
 Release: 1%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
@@ -26,6 +26,8 @@ Requires(postun): systemd
 Source0: https://github.com/open-power/%{project}/archive/v%{version}/%{project}-%{version}.tar.gz
 Source1: opal-prd-rsyslog
 Source2: opal-prd-logrotate
+
+Patch0: skiboot-6.6.2-ffspart.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -56,6 +58,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
 %setup -q -n %{project}-%{version}
+%patch0 -p1 -b .build
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" ASFLAGS="-m64 -Wa,--generate-missing-build-notes=yes" -C external/opal-prd
@@ -123,6 +126,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Thu Oct 01 2020 Than Ngo <than@redhat.com> - 6.6.3-1
+- Resolves: #1844427, rebase to 6.6.3
+
 * Fri Apr 24 2020 Than Ngo <than@redhat.com> - 6.6-1
 - Resolves: #1779211, rebase to 6.6
 
