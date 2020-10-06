@@ -2,7 +2,7 @@
 
 Name: opal-prd
 Version: 6.6.3
-Release: 1%{?dist}
+Release: 2%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group: System Environment/Daemons
@@ -28,6 +28,8 @@ Source1: opal-prd-rsyslog
 Source2: opal-prd-logrotate
 
 Patch0: skiboot-6.6.2-ffspart.patch
+# upstream fix
+Patch1: opal-prd-6.6.3-8cbd0de88d162e387f11569eee1bdecef8fad2e3.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -59,6 +61,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 %prep
 %setup -q -n %{project}-%{version}
 %patch0 -p1 -b .build
+%patch1 -p1 -b .8cbd0de88d162e387f11569eee1bdecef8fad2e3
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" ASFLAGS="-m64 -Wa,--generate-missing-build-notes=yes" -C external/opal-prd
@@ -126,6 +129,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Mon Oct 05 2020 Than Ngo <than@redhat.com> - 6.6.3-2
+- Resolves: #1885134, fix which makes the actual page off lining asynchronous
+
 * Thu Oct 01 2020 Than Ngo <than@redhat.com> - 6.6.3-1
 - Resolves: #1844427, rebase to 6.6.3
 
