@@ -2,12 +2,15 @@
 
 Name: opal-prd
 Version: 6.6
-Release: 1%{?dist}
+Release: 2%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group: System Environment/Daemons
 License: ASL 2.0
 URL: http://github.com/open-power/skiboot
+
+# upstream fix, opal-prd: Have a worker process handle page offlining
+Patch0: opal-prd-6.6.3-8cbd0de88d162e387f11569eee1bdecef8fad2e3.patch
 
 # Presently opal-prd is supported on ppc64le architecture only.
 ExclusiveArch: ppc64le
@@ -56,6 +59,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
 %setup -q -n %{project}-%{version}
+%patch0 -p1 -b .have_a_worker_process_handle_page_offlining
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" ASFLAGS="-m64 -Wa,--generate-missing-build-notes=yes" -C external/opal-prd
@@ -123,6 +127,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Thu Nov 12 2020 Than Ngo <than@redhat.com> - 6.6-2
+- Resolves: #1896451, Have a worker process handle page offlining 
+
 * Fri Apr 24 2020 Than Ngo <than@redhat.com> - 6.6-1
 - Resolves: #1779211, rebase to 6.6
 
