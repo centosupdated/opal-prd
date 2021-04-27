@@ -2,7 +2,7 @@
 
 Name: opal-prd
 Version: 6.2
-Release: 3%{?dist}
+Release: 4%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group: System Environment/Daemons
@@ -26,6 +26,9 @@ Requires(postun): systemd
 Source0: https://github.com/open-power/%{project}/archive/v%{version}/%{project}-%{version}.tar.gz
 Source1: opal-prd-rsyslog
 Source2: opal-prd-logrotate
+
+# upstream fix, opal-prd: Have a worker process handle page offlining
+Patch0: opal-prd-6.6.3-8cbd0de88d162e387f11569eee1bdecef8fad2e3.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -57,6 +60,7 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 %prep
 
 %setup -q -n %{project}-%{version}
+%patch0 -p1 -b .have_a_worker_process_handle_page_offlining
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{optflags}" LDFLAGS="%{__global_ldflags}" -C external/opal-prd
@@ -124,6 +128,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Thu Nov 12 2020 Than Ngo <than@redhat.com> - 6.2-4
+- Resolves: #1896451, Have a worker process handle page offlining
+
 * Wed May 22 2019 Than Ngo <than@redhat.com> - 6.2-3
 - Related: #1579164, log messages to /var/log/opal-prd.log 
 
