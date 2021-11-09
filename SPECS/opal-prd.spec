@@ -1,8 +1,8 @@
 %global project skiboot
 
 Name: opal-prd
-Version: 6.6.3
-Release: 2%{?dist}
+Version: 6.7.1
+Release: 1%{?dist}
 Summary: OPAL Processor Recovery Diagnostics Daemon
 
 Group: System Environment/Daemons
@@ -13,11 +13,13 @@ URL: http://github.com/open-power/skiboot
 ExclusiveArch: ppc64le
 
 BuildRequires: systemd
+BuildRequires: openssl
 BuildRequires: gcc
 %if 0%{?fedora}
 BuildRequires: gcc-powerpc64-linux-gnu
 %endif
 BuildRequires: openssl-devel
+BuildRequires: python3-devel
 
 Requires(post): systemd
 Requires(preun): systemd
@@ -27,9 +29,7 @@ Source0: https://github.com/open-power/%{project}/archive/v%{version}/%{project}
 Source1: opal-prd-rsyslog
 Source2: opal-prd-logrotate
 
-Patch0: skiboot-6.6.2-ffspart.patch
 # upstream fix
-Patch1: opal-prd-6.6.3-8cbd0de88d162e387f11569eee1bdecef8fad2e3.patch
 
 %description
 This package provides a daemon to load and run the OpenPower firmware's
@@ -60,14 +60,13 @@ services to the OS (Linux) on IBM Power and OpenPower systems.
 
 %prep
 %setup -q -n %{project}-%{version}
-%patch0 -p1 -b .build
-%patch1 -p1 -b .8cbd0de88d162e387f11569eee1bdecef8fad2e3
 
 %build
 OPAL_PRD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" ASFLAGS="-m64 -Wa,--generate-missing-build-notes=yes" -C external/opal-prd
 GARD_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" -C external/gard
 PFLASH_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" -C external/pflash
 XSCOM_VERSION=%{version} make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" -C external/xscom-utils
+FFSPART_VERSION=%{version}  make V=1 CC="gcc" CFLAGS="%{build_cflags}" LDFLAGS="%{build_ldflags}" -C external/ffspart
 
 # build skiboot with a cross-compiler on Fedora and with system compiler otherwise
 # and always use upstream compiler flags for the firmware (no CFLAGS override)
@@ -78,10 +77,11 @@ SKIBOOT_VERSION=%{version} make V=1 CROSS=
 %endif
 
 %install
-make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
-make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
-make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
-make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
+OPAL_PRD_VERSION=%{version} make -C external/opal-prd install DESTDIR=%{buildroot} prefix=/usr
+GARD_VERSION=%{version}     make -C external/gard install DESTDIR=%{buildroot} prefix=/usr
+PFLASH_VERSION=%{version}   make -C external/pflash install DESTDIR=%{buildroot} prefix=/usr
+XSCOM_VERSION=%{version}    make -C external/xscom-utils install DESTDIR=%{buildroot} prefix=/usr
+FFSPART_VERSION=%{version}  make -C external/ffspart install DESTDIR=%{buildroot} prefix=/usr
 
 mkdir -p %{buildroot}%{_unitdir}
 install -m 644 -p external/opal-prd/opal-prd.service %{buildroot}%{_unitdir}/opal-prd.service
@@ -94,6 +94,10 @@ install -m 644 -p skiboot.lid.xz %{buildroot}%{_datadir}/qemu/skiboot.lid.xz
 mkdir -p %{buildroot}%{_sysconfdir}/{rsyslog.d,logrotate.d}
 install -m 644 %{SOURCE1} %{buildroot}/%{_sysconfdir}/rsyslog.d/opal-prd.conf 
 install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
+
+# install phberr script
+install -D -p -m 644 external/pci-scripts/ppc.py %{buildroot}%{python3_sitelib}/ppc/__init__.py
+install -D -p -m 755 external/pci-scripts/phberr.py %{buildroot}%{_bindir}/phberr
 
 %post
 %systemd_post opal-prd.service
@@ -116,11 +120,14 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %files -n opal-utils
 %doc README.md
 %license LICENCE
+%{_bindir}/phberr
 %{_sbindir}/opal-gard
 %{_sbindir}/getscom
 %{_sbindir}/putscom
 %{_sbindir}/pflash
 %{_sbindir}/getsram
+%{_sbindir}/ffspart
+%{python3_sitelib}/ppc/
 %{_mandir}/man1/*
 
 %files -n opal-firmware
@@ -129,6 +136,9 @@ install -m 644 %{SOURCE2} %{buildroot}/%{_sysconfdir}/logrotate.d/opal-prd
 %{_datadir}/qemu/
 
 %changelog
+* Mon May 10 2021 Than Ngo <than@redhat.com> - 6.7.1-1
+- Resolves: #1921665, rebase to 6.7.1
+
 * Mon Oct 05 2020 Than Ngo <than@redhat.com> - 6.6.3-2
 - Resolves: #1885134, fix which makes the actual page off lining asynchronous
 
